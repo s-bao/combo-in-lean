@@ -23,15 +23,16 @@ To populate the `configurations` field, we introduce two common types of configu
 - **Sequences** generate arrangements of length `n`, with `k` possible choices for each position. They are represented as functions `Fin n → Fin k`, so positions are distinguished and repetition is allowed.
 - **Subsets** select `k` elements from a collection of `n` distinct items. They use `Finset`, so order does not matter and repetition is not allowed.
 
-These choices let us model words and ball assignments as sequences, and committees as subsets. To specify `valid`, we define common Boolean predicates on sequences and subsets. These can be evaluated and combined to express constraints such as exact letter counts or forbidden pairs.
+These choices let us model words and ball assignments as sequences, and committees as subsets. 
 
-Some problems ask for distinct outcomes. For these, `countDistinct p f` counts the image of the solutions under `f`, so different chip draws producing the same sum are counted once.
+To populate the `valid` field, we define common Boolean predicates on sequences and subsets. For sequences, `exactlyK` specifies how many times a symbol appears, `nonAdjacent` prevents two symbols from appearing next to each other, and `allDistinct` requires all entries to be different. For subsets, `contains` requires a given element to be selected, and `notBoth` prevents two given elements from being selected together. These constraints can be evaluated and combined to express the conditions of a particular problem.
 
 ## Computational approach to counting problems
 
-With our general counting framework, reusable configurations, and constraints in place, we can now model and solve concrete counting problems by enumerating all possible configurations and counting those that satisfy the constraints. This is essentially a brute-force approach to counting, developed in [Computational.lean](ComboInLean/Computational.lean).
+With our general counting framework, we can now model and solve concrete counting problems by enumerating all possible configurations and counting those that satisfy the constraints. This is essentially a brute-force approach to counting, developed in [Computational.lean](ComboInLean/Computational.lean).
 
-For the committee problem, we represent ten people as elements of `Fin 10` with Alice = `0` and Bob = `1`. We select a subset of size four that does not contain both.
+As an example, suppose we want to answer "How many committees of four can be selected from ten people if Alice and Bob
+refuse to be on the committee together?" To arrive at the solution, we can represent the ten people as elements of `Fin 10` with Alice = `0` and Bob = `1`, and we want to select a subset of size four that does not contain both. The problem can be modeled as follows:
 
 ```lean
 def committeeProblem : CountingProblem (Finset (Fin 10)) :=
@@ -53,7 +54,7 @@ For example, `count_complement` separates valid and invalid cases, and `subsets_
 
 ## Examples of mathematical counting proofs
 
-We now revisit some of our counting problems from the computational approach, but this time, we apply the mathematical lemmas to prove that a proposed answer is correct. [Examples.lean](ComboInLean/Examples.lean) contains these proof scripts, along with larger problems to demonstrate the mathematical approach.
+We now revisit some of our counting problems from the computational approach, but this time, we apply the mathematical lemmas to prove that a proposed answer is correct. [Examples.lean](ComboInLean/Examples.lean) contains these proofs, along with larger problems to demonstrate the mathematical approach.
 
 | Problem | Counting argument | Answer |
 | --- | --- | --- |
@@ -64,7 +65,7 @@ We now revisit some of our counting problems from the computational approach, bu
 | Distinct chip sums | identify the set of attainable sums | 5 |
 | Ten-person committee from one hundred people | a binomial coefficient | 17310309456440 |
 
-The BOBA and MISSISSIPPI proofs show how these lemmas can be reused. Both use `count_equiv` to express the letter counts, then apply `count_multinomial`. Only the word length and multiplicities change, so the same argument applies to other word rearrangement problems. In each proof, `hcounts` is the equality obtained from `count_equiv`, and the final steps are:
+The BOBA and MISSISSIPPI proofs are good examples to show how the lemmas can be reused. Both use `count_equiv` to express the letter counts, then apply `count_multinomial`. Only the word length and multiplicities change, so the same argument applies to other word rearrangement problems. In each proof, `hcounts` is the equality obtained from `count_equiv`, and the final steps are:
 
 ```lean
 -- boba
@@ -86,7 +87,7 @@ A user can follow the same process for a new problem: define the configurations 
 
 ## Use of GPT
 
-I used GPT to generate all of the Lean proof scripts in this project, including the general counting lemmas and the example solutions, and to help debug Lean errors.
+I used GPT to generate all of the proofs in this project, including the general counting lemmas and the example solutions, and to help debug Lean errors.
 
 ## Next steps
 

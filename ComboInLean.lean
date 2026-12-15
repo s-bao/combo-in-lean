@@ -1,1 +1,2 @@
-import ComboInLean.Basic
+import ComboInLean.Combinatorics
+import ComboInLean.Mathematical
