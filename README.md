@@ -18,21 +18,37 @@ structure CountingProblem (α : Type) where
 
 `solutions` filters the configurations to those satisfying `valid`, and `count` takes the cardinality of that set.
 
-To populate the `configurations` field, we introduce two common types of configurations:
+To populate the `configurations` field, we introduce two common types of configurations: sequences and subsets. Sequences are ordered arrangements where repetition is allowed, while subsets are selections where order does not matter and repetition is not allowed. In Lean, we define them as follows:
 
-- **Sequences** generate arrangements of length `n`, with `k` possible choices for each position. They are represented as functions `Fin n → Fin k`, so positions are distinguished and repetition is allowed.
-- **Subsets** select `k` elements from a collection of `n` distinct items. They use `Finset`, so order does not matter and repetition is not allowed.
+```lean
+def sequences (n k : ℕ) : Finset (Fin n → Fin k) :=
+  Finset.univ
 
-These choices let us model words and ball assignments as sequences, and committees as subsets. 
+def subsets (n k : ℕ) : Finset (Finset (Fin n)) :=
+  Finset.univ.powersetCard k
+```
+
+Here, `sequences n k` contains all functions assigning one of `k` choices to each of `n` positions, and `subsets n k` contains all subsets of size `k` from `n` distinct elements. These choices let us model words and ball assignments as sequences and committees as subsets.
 
 To populate the `valid` field, we define common Boolean predicates on sequences and subsets. For sequences, `exactlyK` specifies how many times a symbol appears, `nonAdjacent` prevents two symbols from appearing next to each other, and `allDistinct` requires all entries to be different. For subsets, `contains` requires a given element to be selected, and `notBoth` prevents two given elements from being selected together. These constraints can be evaluated and combined to express the conditions of a particular problem.
+
+For example, the two subset constraints are defined as follows:
+
+```lean
+namespace SubsetConstraint
+def contains {n : ℕ} (s : Finset (Fin n)) (a : Fin n) : Bool :=
+  decide (a ∈ s)
+
+def notBoth {n : ℕ} (s : Finset (Fin n)) (a b : Fin n) : Bool :=
+  !(contains s a && contains s b)
+end SubsetConstraint
+```
 
 ## Computational approach to counting problems
 
 With our general counting framework, we can now model and solve concrete counting problems by enumerating all possible configurations and counting those that satisfy the constraints. This is essentially a brute-force approach to counting, developed in [Computational.lean](ComboInLean/Computational.lean).
 
-As an example, suppose we want to answer "How many committees of four can be selected from ten people if Alice and Bob
-refuse to be on the committee together?" To arrive at the solution, we can represent the ten people as elements of `Fin 10` with Alice = `0` and Bob = `1`, and we want to select a subset of size four that does not contain both. The problem can be modeled as follows:
+As an example, suppose we want to answer the question: "How many committees of four can be selected from ten people if Alice and Bob refuse to be on the committee together?" We can represent the ten people as elements of `Fin 10` with Alice = `0` and Bob = `1`, then select a subset of size four that does not contain both. The problem can be modeled as follows:
 
 ```lean
 def committeeProblem : CountingProblem (Finset (Fin 10)) :=
@@ -48,24 +64,37 @@ We use the same process to model BOBA rearrangements, ball distributions, intege
 
 The brute-force approach becomes infeasible as the number of possible configurations grows, so instead, we develop reusable lemmas that allow users to construct mathematical arguments and formally prove solutions to counting problems without explicitly enumerating configurations.
 
-These lemmas are defined in [Mathematical.lean](ComboInLean/Mathematical.lean) and split into five groups: basic properties, counting principles, relationships between problems, configuration and constraint cardinalities, and distinct outcomes.
+These lemmas are defined in [Mathematical.lean](ComboInLean/Mathematical.lean) and split into five groups: basic properties, counting principles, relationships between problems, configuration and constraint cardinalities, and distinct outcomes. The collection includes lemmas such as `count_complement`, which relates the valid and invalid counts to the total number of configurations, and `subsets_card`, which expresses subset counts as binomial coefficients. There are also lemmas such as `count_equiv`, which lets us rewrite validity conditions without changing the count.
 
-For example, `count_complement` separates valid and invalid cases, and `subsets_card` gives a binomial coefficient. `count_equiv` rewrites validity conditions into forms expected by other lemmas.
+To see how one of these lemmas is proved, consider `count_complement`. We split the configurations into those satisfying a constraint and those failing it. Every configuration belongs to exactly one group, so their counts add to the total. In Lean, we unfold `count` and `solutions` to express these groups as filtered finite sets, then apply mathlib’s `Finset.card_filter_add_card_filter_not`:
+
+```lean
+variable {α : Type}
+
+theorem count_complement (c : Finset α) (p : α → Bool) :
+    count { configurations := c, valid := p } +
+    count { configurations := c, valid := fun x => !(p x) } = c.card := by
+  unfold count solutions
+  simpa using
+    (Finset.card_filter_add_card_filter_not
+      (s := c) (p := fun x => p x = true))
+```
 
 ## Examples of mathematical counting proofs
 
 We now revisit some of our counting problems from the computational approach, but this time, we apply the mathematical lemmas to prove that a proposed answer is correct. [Examples.lean](ComboInLean/Examples.lean) contains these proofs, along with larger problems to demonstrate the mathematical approach.
 
-| Problem | Counting argument | Answer |
-| --- | --- | --- |
-| Four-person committee from ten people with Alice and Bob separated | subtract committees containing both | 182 |
-| BOBA and MISSISSIPPI rearrangements | multinomial coefficients | 12 and 34650 |
-| Five balls in three nonempty buckets | inclusion–exclusion on empty buckets | 150 |
-| Nonnegative pairs summing to five | bijection with the six first-coordinate choices | 6 |
-| Distinct chip sums | identify the set of attainable sums | 5 |
-| Ten-person committee from one hundred people | a binomial coefficient | 17310309456440 |
+Returning to the committee problem, we can apply `count_complement` as follows:
 
-The BOBA and MISSISSIPPI proofs are good examples to show how the lemmas can be reused. Both use `count_equiv` to express the letter counts, then apply `count_multinomial`. Only the word length and multiplicities change, so the same argument applies to other word rearrangement problems. In each proof, `hcounts` is the equality obtained from `count_equiv`, and the final steps are:
+```lean
+have hsplit := count_complement (subsets 10 4)
+  (fun s => SubsetConstraint.notBoth s 0 1)
+rw [subsets_card] at hsplit
+```
+
+This gives an equation saying that the valid and forbidden counts add to `210`, the value of `Nat.choose 10 4`. Fixing Alice and Bob leaves two members to choose from the other eight, giving `Nat.choose 8 2 = 28` forbidden committees. The valid count is therefore `210 - 28 = 182`.
+
+The BOBA and MISSISSIPPI proofs also show how the lemmas can be reused. Both use `count_equiv` to express the letter counts, then apply `count_multinomial`. Only the word length and multiplicities change, so the same argument applies to other word rearrangement problems. In each proof, `hcounts` is the equality obtained from `count_equiv`, and the final steps are:
 
 ```lean
 -- boba
@@ -83,7 +112,7 @@ Here, `n` is the word length and the vector gives the required letter counts. Th
 
 ## Using the framework
 
-A user can follow the same process for a new problem: define the configurations and constraints, use `#eval count` or `#eval countDistinct` for a small instance, and construct a proof using the mathematical lemmas.
+A user can follow the same process for a new problem: define the configurations and constraints, use `#eval count` to count configurations or `#eval countDistinct` to count distinct outcomes for a small instance, and construct a proof using the mathematical lemmas.
 
 ## Next steps
 
