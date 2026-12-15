@@ -3,12 +3,13 @@ import Mathlib.Data.Finset.Card
 import Mathlib.Data.Fintype.Pi
 import Mathlib.Data.Finset.Powerset
 
-/-! # Combinatorial counting
+/-! # General Counting Framework  -/
 
-This module defines finite counting problems, sequence and subset
-configurations, and reusable constraints on them. -/
+/- ## Part 1: General Representation of a Finite Counting Problem
+We start by defining a general framework for representing counting problems.
+Each problem consists of a finite set of possible configurations and a
+Boolean predicate specifying which configurations are valid. -/
 
-/- ## PART 1: general structure representing a finite counting problem -/
 structure CountingProblem (α : Type) where
   configurations : Finset α
   valid : α → Bool
@@ -34,12 +35,20 @@ def evenProblem : CountingProblem ℕ :=
     valid := fun n => n % 2 == 0
   }
 
-#eval count evenProblem
+#eval count evenProblem -- 3
 
-/- ## PART 2: reusable configurations that are common in counting problems
-sequences: n slots, m choices with replacement for each slot, so total number
-of sequences is m^n -/
-def sequences (n m : ℕ) : Finset (Fin n → Fin m) :=
+
+/- ## Part 2: Defining Reusable Configurations
+To populate the `configurations` field of a CountingProblem, we introduce two
+common types of configurations:
+- Sequences: How many ways can I arrange or assign objects to positions?
+- Subsets: How many ways can I select objects from a collection?
+Below, we define functions that generate all possible configs of each type. -/
+
+/- ### Sequences
+Generate all sequences of length n, with k possible choices for each position.
+Repetition is allowed. -/
+def sequences (n k : ℕ) : Finset (Fin n → Fin k) :=
   Finset.univ
 
 def exampleSequence : Fin 3 → Fin 2 :=
@@ -49,9 +58,11 @@ example : exampleSequence ∈ sequences 3 2 := by
   unfold sequences
   exact Finset.mem_univ exampleSequence
 
-#eval (sequences 3 2).card -- 2 x 2 x 2 = 9
+#eval (sequences 3 2).card -- 2 x 2 x 2 = 8
 
--- subsets: n total "items", want a collection of k of them (no repeats)
+/- ### Subsets
+Generate all subsets of size k from a collection of n distinct items.
+Order does not matter, and repetition is not allowed. -/
 def subsets (n k : ℕ) : Finset (Finset (Fin n)) :=
   Finset.univ.powersetCard k
 
@@ -69,7 +80,13 @@ example : exampleSubset ∈ subsets 3 2 := by
 
 #eval (subsets 3 2).card -- 3
 
-/- ## PART 3: define general, reusable constraints -/
+
+/- ## Part 3: Defining Reusable Constraints
+To specify the `valid` field of a CountingProblem, we define common Boolean
+predicates on sequences and subsets. These can be combined to express the
+constraints of a particular problem. -/
+
+/- ### Part 3a: Defining Constraints -/
 namespace SeqConstraint
 private def positions {n m : ℕ} (s : Fin n → Fin m)
     (a : Fin m) : Finset (Fin n) :=
