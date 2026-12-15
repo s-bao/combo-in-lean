@@ -85,10 +85,10 @@ Here, `n` is the word length and the vector gives the required letter counts. Th
 
 A user can follow the same process for a new problem: define the configurations and constraints, use `#eval count` or `#eval countDistinct` for a small instance, and construct a proof using the mathematical lemmas.
 
-## Use of GPT
-
-I used GPT to generate all of the proofs in this project, including the general counting lemmas and the example solutions, and to help debug Lean errors.
-
 ## Next steps
 
 The next steps are to complete `count_restricted_sequences` and `count_multinomial`, which still use `sorry`, and build out the framework with more reusable lemmas and other counting methods. Adding lemmas for common constraints and arguments would reduce repeated work and make it simpler to construct counting proofs for new problems. More examples, including ones using the nonadjacency and distinctness constraints, would help identify which additional lemmas would be useful.
+
+## Use of GPT
+
+I used GPT to generate all of the proofs in this project, including the general counting lemmas and the example solutions, and to help debug Lean errors.
